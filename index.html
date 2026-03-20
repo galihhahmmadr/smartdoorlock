@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Smart Door Lock</title>
+
+  <style>
+    body {
+      font-family: 'Segoe UI';
+      background: #1e1e2f;
+      color: white;
+      text-align: center;
+    }
+
+    .card {
+      background: #2c2c3e;
+      padding: 20px;
+      margin: 20px auto;
+      width: 300px;
+      border-radius: 15px;
+    }
+
+    input {
+      width: 80%;
+      padding: 10px;
+      margin: 5px;
+      border-radius: 8px;
+      border: none;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+    }
+
+    .kunci { background: red; color: white; }
+    .buka { background: green; color: white; }
+
+    .status { font-size: 20px; margin-top: 10px; }
+
+    .green { color: #00ff9f; }
+    .red { color: #ff4c4c; }
+    .yellow { color: #ffd93d; }
+  </style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage" class="card">
+  <h2>🔐 LOGIN</h2>
+  <input id="user" placeholder="Username"><br>
+  <input id="pass" type="password" placeholder="Password"><br>
+  <button onclick="login()">Login</button>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none">
+
+  <h1>SMART DOOR LOCK</h1>
+
+  <div class="card">
+    <h3>Status Gerbang</h3>
+    <div id="gerbang" class="status">-</div>
+  </div>
+
+  <div class="card">
+    <h3>Status Aktuator</h3>
+    <div id="aktuator" class="status">-</div>
+  </div>
+
+  <div class="card">
+    <h3>Control</h3>
+    <button class="kunci" onclick="kunci()">KUNCI</button>
+    <button class="buka" onclick="buka()">BUKA</button>
+  </div>
+
+  <div class="card">
+    <h3>⚙️ Settings</h3>
+    <input id="newUser" placeholder="Username baru"><br>
+    <input id="newPass" placeholder="Password baru"><br>
+    <button onclick="saveSetting()">Simpan</button>
+  </div>
+
+  <button onclick="logout()">Logout</button>
+
+</div>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<script>
+
+// ================= LOGIN SYSTEM =================
+
+// default akun
+if(!localStorage.getItem("username")){
+  localStorage.setItem("username", "admin");
+  localStorage.setItem("password", "admin");
+}
+
+function login(){
+  let u = document.getElementById("user").value;
+  let p = document.getElementById("pass").value;
+
+  let user = localStorage.getItem("username");
+  let pass = localStorage.getItem("password");
+
+  if(u === user && p === pass){
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("app").style.display = "block";
+  } else {
+    alert("Login salah!");
+  }
+}
+
+function logout(){
+  location.reload();
+}
+
+function saveSetting(){
+  let u = document.getElementById("newUser").value;
+  let p = document.getElementById("newPass").value;
+
+  if(u && p){
+    localStorage.setItem("username", u);
+    localStorage.setItem("password", p);
+    alert("Berhasil disimpan!");
+  } else {
+    alert("Isi username & password!");
+  }
+}
+
+// ================= MQTT =================
+
+const client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
+
+client.on("connect", () => {
+  client.subscribe("smartdoorlock/gerbang");
+  client.subscribe("smartdoorlock/aktuator");
+});
+
+client.on("message", (topic, message) => {
+  let msg = message.toString();
+
+  if(topic === "smartdoorlock/gerbang"){
+    let el = document.getElementById("gerbang");
+    el.innerText = msg;
+    el.className = msg === "TERTUTUP" ? "status green" : "status red";
+  }
+
+  if(topic === "smartdoorlock/aktuator"){
+    let el = document.getElementById("aktuator");
+    el.innerText = msg;
+
+    if(msg === "TERKUNCI") el.className = "status green";
+    else if(msg === "MENGUNCI" || msg === "MEMBUKA") el.className = "status yellow";
+    else el.className = "status red";
+  }
+});
+
+// ================= CONTROL =================
+
+function kunci(){
+  client.publish("smartdoorlock/control", "kunci");
+}
+
+function buka(){
+  client.publish("smartdoorlock/control", "buka");
+}
+
+</script>
+
+</body>
+</html>
